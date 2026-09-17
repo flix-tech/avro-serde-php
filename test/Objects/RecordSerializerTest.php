@@ -272,4 +272,84 @@ class RecordSerializerTest extends AbstractFunctionalTestCase
             $this->recordSerializer->decodeMessage(\hex2bin(self::HEX_BIN), $this->readersSchema)
         );
     }
+
+    /**
+     * @throws SchemaRegistryException
+     */
+    #[Test]
+    public function it_should_decode_with_a_supplied_datum_reader(): void
+    {
+        $reader = new class extends \AvroIODatumReader {
+            public bool $used = false;
+
+            public function read_data($writers_schema, $readers_schema, $decoder)
+            {
+                $this->used = true;
+
+                return parent::read_data($writers_schema, $readers_schema, $decoder);
+            }
+        };
+
+        $serializer = new RecordSerializer(
+            $this->registryMock,
+            [RecordSerializer::OPTION_DATUM_READER => $reader]
+        );
+
+        $this->registryMock
+            ->expects($this->once())
+            ->method('schemaForId')
+            ->willReturn($this->avroSchema);
+
+        $this->assertSame(
+            self::TEST_RECORD,
+            $serializer->decodeMessage(\hex2bin(self::HEX_BIN))
+        );
+        $this->assertTrue($reader->used);
+    }
+
+    /**
+     * @throws SchemaRegistryException
+     */
+    #[Test]
+    public function it_should_encode_with_a_supplied_datum_writer(): void
+    {
+        $writer = new class extends \AvroIODatumWriter {
+            public bool $used = false;
+
+            public function write_data($writers_schema, $datum, $encoder)
+            {
+                $this->used = true;
+
+                return parent::write_data($writers_schema, $datum, $encoder);
+            }
+        };
+
+        $serializer = new RecordSerializer(
+            $this->registryMock,
+            [RecordSerializer::OPTION_DATUM_WRITER => $writer]
+        );
+
+        $this->registryMock
+            ->expects($this->once())
+            ->method('schemaId')
+            ->willReturn(self::SCHEMA_ID);
+
+        $this->assertSame(
+            self::HEX_BIN,
+            \bin2hex($serializer->encodeRecord('test', $this->avroSchema, self::TEST_RECORD))
+        );
+        $this->assertTrue($writer->used);
+    }
+
+    #[Test]
+    public function it_should_reject_a_datum_option_of_the_wrong_type(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Option "datum_reader" must be an instance of AvroIODatumReader');
+
+        new RecordSerializer(
+            $this->registryMock,
+            [RecordSerializer::OPTION_DATUM_READER => new \stdClass()]
+        );
+    }
 }

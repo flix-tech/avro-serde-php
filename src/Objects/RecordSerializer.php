@@ -31,6 +31,8 @@ class RecordSerializer
 {
     public const OPTION_REGISTER_MISSING_SCHEMAS = 'register_missing_schemas';
     public const OPTION_REGISTER_MISSING_SUBJECTS = 'register_missing_subjects';
+    public const OPTION_DATUM_READER = 'datum_reader';
+    public const OPTION_DATUM_WRITER = 'datum_writer';
 
     protected Registry $registry;
 
@@ -71,16 +73,23 @@ class RecordSerializer
     /**
      * RecordSerializer constructor.
      *
-     * @param array<string,mixed> $options
+     * @param array<string,mixed> $options accepts OPTION_DATUM_READER and
+     *                                     OPTION_DATUM_WRITER to decode and encode with
+     *                                     a subclass of the Avro datum reader/writer
      *
      * @throws \AvroIOException
+     * @throws \InvalidArgumentException when a datum option is not of the expected type
      */
     public function __construct(Registry $registry, array $options = [])
     {
         $this->registry = $registry;
 
-        $this->datumWriterFactoryFunc = avroDatumWriter();
-        $this->datumReaderFactoryFunc = avroDatumReader();
+        $this->datumWriterFactoryFunc = avroDatumWriter(
+            $this->datumOption($options, self::OPTION_DATUM_WRITER, \AvroIODatumWriter::class)
+        );
+        $this->datumReaderFactoryFunc = avroDatumReader(
+            $this->datumOption($options, self::OPTION_DATUM_READER, \AvroIODatumReader::class)
+        );
 
         $this->protocolEncoderFactoryFunc = encoder(WIRE_FORMAT_PROTOCOL_VERSION);
         $this->protocolValidatorFunc = validator(WIRE_FORMAT_PROTOCOL_VERSION);
@@ -135,6 +144,33 @@ class RecordSerializer
             ->bind($cachedReader($readersSchema));
 
         return $read->either(reThrow, identity);
+    }
+
+    /**
+     * Reads a datum reader/writer option, checking its type.
+     *
+     * @template T of object
+     *
+     * @param array<string,mixed> $options
+     * @param class-string<T>     $expected
+     *
+     * @return T|null
+     *
+     * @throws \InvalidArgumentException when the option is set but of another type
+     */
+    private function datumOption(array $options, string $option, string $expected): ?object
+    {
+        $value = $options[$option] ?? null;
+
+        if (null === $value) {
+            return null;
+        }
+
+        if (!$value instanceof $expected) {
+            throw new \InvalidArgumentException(\sprintf('Option "%s" must be an instance of %s, %s given.', $option, $expected, \get_debug_type($value)));
+        }
+
+        return $value;
     }
 
     /**
