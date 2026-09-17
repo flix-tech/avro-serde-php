@@ -37,11 +37,13 @@ function avroBinaryDecoder(\AvroStringIO $io): \AvroIOBinaryDecoder
 const avroDatumWriter = '\FlixTech\AvroSerializer\Serialize\avroDatumWriter';
 
 /**
+ * @param \AvroIODatumWriter|null $writer writer to encode with, or the default one
+ *
  * @throws \AvroIOException
  */
-function avroDatumWriter(): callable
+function avroDatumWriter(?\AvroIODatumWriter $writer = null): callable
 {
-    $writer = new \AvroIODatumWriter();
+    $writer = $writer ?? new \AvroIODatumWriter();
     $io = avroStringIo('');
 
     return curryN(4, writeDatum)($writer)($io);
@@ -70,11 +72,13 @@ function writeDatum(\AvroIODatumWriter $writer, \AvroStringIO $io, \AvroSchema $
 const avroDatumReader = '\FlixTech\AvroSerializer\Serialize\avroDatumReader';
 
 /**
+ * @param \AvroIODatumReader|null $reader reader to decode with, or the default one
+ *
  * @throws \AvroIOException
  */
-function avroDatumReader(): callable
+function avroDatumReader(?\AvroIODatumReader $reader = null): callable
 {
-    $reader = new \AvroIODatumReader();
+    $reader = $reader ?? new \AvroIODatumReader();
     $io = avroStringIo('');
 
     return curryN(5, readDatum)($reader)($io);

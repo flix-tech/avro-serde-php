@@ -76,6 +76,10 @@ $recordSerializer = new RecordSerializer(
         RecordSerializer::OPTION_REGISTER_MISSING_SCHEMAS => false,
         // If you want to auto-register missing subjects set this to true
         RecordSerializer::OPTION_REGISTER_MISSING_SUBJECTS => false,
+        // Decode and encode with your own datum reader / writer, for example to
+        // override `read_union()`. Defaults to the stock Avro implementations.
+        RecordSerializer::OPTION_DATUM_READER => new \AvroIODatumReader(),
+        RecordSerializer::OPTION_DATUM_WRITER => new \AvroIODatumWriter(),
     ]
 );
 ```
